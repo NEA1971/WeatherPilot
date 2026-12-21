@@ -1,8 +1,12 @@
 package io.github.nea1971.weatherpilot
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -24,6 +28,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
         WidgetRenderer.updateAll(ctx)
         UpdateScheduler.schedule(ctx, replace = false)
         UpdateScheduler.refreshIfStale(ctx)
+        WidgetTicker.start(ctx)
     }
 
     override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: Bundle) {
@@ -32,10 +37,12 @@ class WeatherWidgetProvider : AppWidgetProvider() {
 
     override fun onEnabled(ctx: Context) {
         UpdateScheduler.schedule(ctx, replace = false)
+        WidgetTicker.start(ctx)
     }
 
     override fun onDisabled(ctx: Context) {
         UpdateScheduler.cancel(ctx)
+        WidgetTicker.stop(ctx)
     }
 }
 
@@ -112,5 +119,39 @@ object UpdateScheduler {
     fun cancel(ctx: Context) {
         WorkManager.getInstance(ctx).cancelUniqueWork(PERIODIC)
         WorkManager.getInstance(ctx).cancelUniqueWork(NOW)
+    }
+}
+
+/**
+ * Zeichnet das Widget neu, wenn sich der nächste Wecker ändert, und alle ~15 Minuten,
+ * damit die Restzeit bis zum Wecker herunterzählt. Weckt das Gerät nicht auf.
+ */
+class WidgetRefreshReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        WidgetRenderer.updateAll(ctx)
+    }
+}
+
+object WidgetTicker {
+    private const val ACTION_TICK = "io.github.nea1971.weatherpilot.TICK"
+
+    private fun pending(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
+        ctx, 10,
+        Intent(ctx, WidgetRefreshReceiver::class.java).setAction(ACTION_TICK),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    fun start(ctx: Context) {
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+        am.setInexactRepeating(
+            AlarmManager.RTC,
+            System.currentTimeMillis() + AlarmManager.INTERVAL_FIFTEEN_MINUTES,
+            AlarmManager.INTERVAL_FIFTEEN_MINUTES,
+            pending(ctx),
+        )
+    }
+
+    fun stop(ctx: Context) {
+        ctx.getSystemService(AlarmManager::class.java)?.cancel(pending(ctx))
     }
 }

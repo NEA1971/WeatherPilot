@@ -3,6 +3,9 @@ package io.github.nea1971.weatherpilot
 import android.content.Context
 import android.content.SharedPreferences
 import android.text.format.DateFormat
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.abs
 
 /** Alle Einstellungen von WeatherPilot (gespeichert in SharedPreferences). */
 data class Settings(
@@ -21,11 +24,29 @@ data class Settings(
     val transparency: Int = 40,          // 0 = deckend, 100 = ganz durchsichtig
     val intervalMin: Int = 180,          // 30, 60, 120, 180, 360
     val wifiOnly: Boolean = false,
+    val recent: List<RecentPlace> = emptyList(),   // zuletzt verwendete Orte, neuester zuerst
 ) {
     val hasLocation: Boolean get() = !lat.isNaN() && !lon.isNaN()
 
     val placeLabel: String
         get() = listOf(locName, locDetail).filter { it.isNotBlank() }.joinToString(", ")
+
+    /** Ort wählen und vorne in die Liste der letzten Orte setzen (max. 5, ohne Doppelte). */
+    fun withPlace(p: RecentPlace): Settings = copy(
+        locName = p.name,
+        locDetail = p.detail,
+        lat = p.lat,
+        lon = p.lon,
+        timezone = p.timezone,
+        recent = (listOf(p) + recent.filterNot { it.sameAs(p) }).take(MAX_RECENT),
+    )
+
+    fun isCurrent(p: RecentPlace): Boolean = hasLocation && p.sameAs(lat, lon)
+
+    /** Ältere Einstellungen ohne Liste: aktuellen Ort als ersten Eintrag übernehmen. */
+    fun withCurrentInRecent(): Settings =
+        if (!hasLocation || recent.any { isCurrent(it) }) this
+        else copy(recent = (listOf(RecentPlace(locName, locDetail, lat, lon, timezone)) + recent).take(MAX_RECENT))
 
     fun save(ctx: Context) {
         prefs(ctx).edit()
@@ -44,10 +65,12 @@ data class Settings(
             .putInt("transparency", transparency)
             .putInt("intervalMin", intervalMin)
             .putBoolean("wifiOnly", wifiOnly)
+            .putString("recent", RecentPlace.toJson(recent))
             .apply()
     }
 
     companion object {
+        const val MAX_RECENT = 5
         val DEFAULT_SLOTS = listOf(Param.PRESSURE, Param.PRECIP, Param.SUNRISE, Param.SUNSET)
 
         fun prefs(ctx: Context): SharedPreferences =
@@ -77,7 +100,56 @@ data class Settings(
                 transparency = p.getInt("transparency", d.transparency),
                 intervalMin = p.getInt("intervalMin", d.intervalMin),
                 wifiOnly = p.getBoolean("wifiOnly", d.wifiOnly),
-            )
+                recent = RecentPlace.fromJson(p.getString("recent", null)),
+            ).let { if (p.contains("recent")) it else it.withCurrentInRecent() }
+        }
+    }
+}
+
+/** Ein zuletzt verwendeter Ort. */
+data class RecentPlace(
+    val name: String,
+    val detail: String,
+    val lat: Double,
+    val lon: Double,
+    val timezone: String,
+) {
+    val label: String get() = listOf(name, detail).filter { it.isNotBlank() }.joinToString(", ")
+
+    fun sameAs(la: Double, lo: Double): Boolean = abs(lat - la) < 0.001 && abs(lon - lo) < 0.001
+    fun sameAs(o: RecentPlace): Boolean = sameAs(o.lat, o.lon)
+
+    companion object {
+        fun toJson(list: List<RecentPlace>): String {
+            val arr = JSONArray()
+            list.forEach {
+                arr.put(
+                    JSONObject()
+                        .put("name", it.name)
+                        .put("detail", it.detail)
+                        .put("lat", it.lat)
+                        .put("lon", it.lon)
+                        .put("tz", it.timezone),
+                )
+            }
+            return arr.toString()
+        }
+
+        fun fromJson(json: String?): List<RecentPlace> {
+            if (json.isNullOrBlank()) return emptyList()
+            return runCatching {
+                val arr = JSONArray(json)
+                (0 until arr.length()).map { i ->
+                    val o = arr.getJSONObject(i)
+                    RecentPlace(
+                        name = o.optString("name", ""),
+                        detail = o.optString("detail", ""),
+                        lat = o.getDouble("lat"),
+                        lon = o.getDouble("lon"),
+                        timezone = o.optString("tz", ""),
+                    )
+                }
+            }.getOrDefault(emptyList())
         }
     }
 }

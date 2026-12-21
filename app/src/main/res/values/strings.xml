@@ -69,6 +69,13 @@
     <string name="search">Search</string>
     <string name="search_none">No place found</string>
     <string name="search_failed">Search failed: %1$s</string>
+    <string name="alarm">Next alarm</string>
+    <string name="alarm_less_1h">&lt;1h</string>
+    <string name="alarm_hours">%1$dh</string>
+    <string name="alarm_over_24h">24h+</string>
+    <string name="recent_places">Recently used</string>
+    <string name="current_place">current</string>
+    <string name="remove_place">Remove</string>
     <string name="sec_units">Units</string>
     <string name="unit_temp">Temperature</string>
     <string name="unit_wind">Wind speed</string>

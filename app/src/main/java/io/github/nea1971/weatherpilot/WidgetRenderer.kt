@@ -1,5 +1,6 @@
 package io.github.nea1971.weatherpilot
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -12,6 +13,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import android.net.Uri
+import android.provider.AlarmClock
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.format.DateFormat
@@ -130,6 +132,23 @@ object WidgetRenderer {
         v.setCharSequence(R.id.date, "setFormat12Hour", dateFormat)
         v.setTextViewText(R.id.place, s.placeLabel)
 
+        // Antippen der Uhr öffnet die Uhr-App (Wecker)
+        val clockApp = PendingIntent.getActivity(
+            ctx, 3,
+            clockIntent(ctx).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        v.setOnClickPendingIntent(R.id.clock_box, clockApp)
+
+        // Nächster Wecker: Restzeit in Stunden
+        val alarmText = nextAlarmText(ctx)
+        if (alarmText == null) {
+            v.setViewVisibility(R.id.alarm_box, View.GONE)
+        } else {
+            v.setViewVisibility(R.id.alarm_box, View.VISIBLE)
+            v.setTextViewText(R.id.alarm_text, alarmText)
+        }
+
         // Zeile 4: vier Werte und Windkompass
         s.slots.forEachIndexed { i, p ->
             if (i > 3) return@forEachIndexed
@@ -190,6 +209,55 @@ object WidgetRenderer {
         v.setTextViewText(R.id.updated, ctx.getString(R.string.updated_at, stamp))
 
         return v
+    }
+
+    /** "<1h", "7h" oder "24h+" – oder null, wenn kein Wecker gestellt ist. */
+    private fun nextAlarmText(ctx: Context): String? {
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return null
+        val next = am.nextAlarmClock ?: return null
+        // Nur Wecker der Uhr-App – Kalender-Erinnerungen u. ä. melden sich ebenfalls als "Wecker"
+        val creator = next.showIntent?.creatorPackage
+        if (creator != null && creator !in clockPackages(ctx)) return null
+        val diff = next.triggerTime - System.currentTimeMillis()
+        if (diff < 0) return null
+        val hours = (diff / 3_600_000L).toInt()
+        return when {
+            hours < 1 -> ctx.getString(R.string.alarm_less_1h)
+            hours >= 24 -> ctx.getString(R.string.alarm_over_24h)
+            else -> ctx.getString(R.string.alarm_hours, hours)
+        }
+    }
+
+    /** Bekannte Uhr-Apps (Paketnamen), zusätzlich zu allen, die "Wecker anzeigen" verstehen. */
+    private val KNOWN_CLOCKS = listOf(
+        "com.android.deskclock",           // AOSP, Xiaomi/HyperOS
+        "com.google.android.deskclock",    // Google Uhr
+        "com.sec.android.app.clockpackage", // Samsung
+        "com.oneplus.deskclock",
+        "com.coloros.alarmclock",
+    )
+
+    private fun clockPackages(ctx: Context): Set<String> {
+        val pm = ctx.packageManager
+        val viaIntent = runCatching {
+            pm.queryIntentActivities(Intent(AlarmClock.ACTION_SHOW_ALARMS), 0)
+                .map { it.activityInfo.packageName }
+        }.getOrDefault(emptyList())
+        val installed = KNOWN_CLOCKS.filter { pkg ->
+            runCatching { pm.getPackageInfo(pkg, 0) }.isSuccess
+        }
+        return (viaIntent + installed).toSet()
+    }
+
+    /** "Wecker anzeigen" der Uhr-App, ersatzweise die Uhr-App direkt über ihren Paketnamen. */
+    private fun clockIntent(ctx: Context): Intent {
+        val pm = ctx.packageManager
+        val show = Intent(AlarmClock.ACTION_SHOW_ALARMS)
+        if (show.resolveActivity(pm) != null) return show
+        for (pkg in KNOWN_CLOCKS) {
+            pm.getLaunchIntentForPackage(pkg)?.let { return it }
+        }
+        return show
     }
 
     private fun showMessage(v: RemoteViews, text: String) {

@@ -22,9 +22,9 @@
     <string name="p_precip">Niederschlag heute</string>
     <string name="p_precip_prob_s">Regen-W.</string>
     <string name="p_precip_prob">Regenwahrscheinlichkeit heute</string>
-    <string name="p_sunrise_s">Sonnenaufg.</string>
+    <string name="p_sunrise_s">Aufgang</string>
     <string name="p_sunrise">Sonnenaufgang</string>
-    <string name="p_sunset_s">Sonnenunt.</string>
+    <string name="p_sunset_s">Untergang</string>
     <string name="p_sunset">Sonnenuntergang</string>
     <string name="p_humidity_s">Feuchte</string>
     <string name="p_humidity">Luftfeuchtigkeit</string>
@@ -69,6 +69,13 @@
     <string name="search">Suchen</string>
     <string name="search_none">Kein Ort gefunden</string>
     <string name="search_failed">Suche fehlgeschlagen: %1$s</string>
+    <string name="alarm">Nächster Wecker</string>
+    <string name="alarm_less_1h">&lt;1h</string>
+    <string name="alarm_hours">%1$dh</string>
+    <string name="alarm_over_24h">24h+</string>
+    <string name="recent_places">Zuletzt verwendet</string>
+    <string name="current_place">aktuell</string>
+    <string name="remove_place">Entfernen</string>
     <string name="sec_units">Einheiten</string>
     <string name="unit_temp">Temperatur</string>
     <string name="unit_wind">Windgeschwindigkeit</string>

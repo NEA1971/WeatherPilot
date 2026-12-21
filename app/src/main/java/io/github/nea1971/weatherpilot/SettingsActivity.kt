@@ -35,6 +35,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -87,13 +88,23 @@ class SettingsActivity : ComponentActivity() {
 private fun SettingsScreen() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var s by remember { mutableStateOf(Settings.load(ctx)) }
+    var s by remember {
+        mutableStateOf(Settings.load(ctx))
+    }
 
     fun update(n: Settings, reschedule: Boolean = false) {
         s = n
         n.save(ctx)
         WidgetRenderer.updateAll(ctx)
         if (reschedule) UpdateScheduler.schedule(ctx, replace = true)
+    }
+
+    fun selectPlace(p: RecentPlace) {
+        update(s.withPlace(p))
+        WeatherCache.clear(ctx)
+        WidgetRenderer.updateAll(ctx)
+        UpdateScheduler.schedule(ctx, replace = false)
+        UpdateScheduler.runNow(ctx)
     }
 
     var query by remember { mutableStateOf("") }
@@ -171,19 +182,7 @@ private fun SettingsScreen() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable {
-                        update(
-                            s.copy(
-                                locName = p.name,
-                                locDetail = p.detail,
-                                lat = p.lat,
-                                lon = p.lon,
-                                timezone = p.timezone,
-                            ),
-                        )
-                        WeatherCache.clear(ctx)
-                        WidgetRenderer.updateAll(ctx)
-                        UpdateScheduler.schedule(ctx, replace = false)
-                        UpdateScheduler.runNow(ctx)
+                        selectPlace(RecentPlace(p.name, p.detail, p.lat, p.lon, p.timezone))
                         results = emptyList()
                         query = ""
                     }
@@ -197,6 +196,44 @@ private fun SettingsScreen() {
             }
             HorizontalDivider()
         } }
+
+        if (s.recent.isNotEmpty() && results.isEmpty()) {
+            item { Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.recent_places),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                )
+            } }
+            items(s.recent.size) { i -> Column(modifier = Modifier.fillMaxWidth()) {
+                val r = s.recent[i]
+                val current = s.isCurrent(r)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(enabled = !current) { selectPlace(r) }
+                            .padding(vertical = 8.dp),
+                    ) {
+                        Text(
+                            if (current) r.name + "  (" + stringResource(R.string.current_place) + ")" else r.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (r.detail.isNotBlank()) {
+                            Text(r.detail, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    TextButton(onClick = { update(s.copy(recent = s.recent.filterNot { it.sameAs(r) })) }) {
+                        Text("✕", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                HorizontalDivider()
+            } }
+        }
 
         // ---------- Einheiten ----------
         item { Section(stringResource(R.string.sec_units)) }
