@@ -1,4 +1,4 @@
-# WeatherPilot – Anleitung (Version 0.2.1)
+# WeatherPilot – Anleitung (Version 0.3.0)
 
 ## Bauen
 
@@ -6,7 +6,7 @@ Die Android-Werkzeuge sind von GridPilot schon eingerichtet (~/Android/Sdk, Java
 ZIP-Datei in den Nextcloud-Ordner WeatherPilot legen, dann ein Befehl im Terminal
 (Handy per USB, USB-Debugging an):
 
-    cd ~/Nextcloud@OMV/Claude/WeatherPilot && rm -rf WeatherPilot_2026-12-21c && unzip -q WeatherPilot_2026-12-21c.zip && cd WeatherPilot_2026-12-21c && chmod +x build.sh gradlew && WEATHERPILOT_COPY_DIR=~/Nextcloud@OMV/Claude/WeatherPilot ./build.sh
+    cd ~/Nextcloud@OMV/Claude/WeatherPilot && rm -rf WeatherPilot_2026-12-21d && unzip -q WeatherPilot_2026-12-21d.zip && cd WeatherPilot_2026-12-21d && chmod +x build.sh gradlew && WEATHERPILOT_COPY_DIR=~/Nextcloud@OMV/Claude/WeatherPilot ./build.sh
 
 Beim ersten Bauen lädt Gradle einige Bausteine nach (WorkManager), das dauert etwas.
 Die fertige APK liegt danach auch im Nextcloud-Ordner WeatherPilot.
@@ -32,8 +32,23 @@ Die fertige APK liegt danach auch im Nextcloud-Ordner WeatherPilot.
 * Unten links steht, wann die Daten zuletzt geladen wurden.
 * Die Uhr zeigt die Ortszeit des gewählten Orts.
 
-## Noch nicht enthalten (Etappe 2)
+## Standort automatisch (ab 0.3.0)
 
-* Standort per GPS
-* Anpassung, wenn das Widget kleiner gezogen wird
-* Feinschliff nach Deinem Test
+In den Einstellungen unter „Ort“ → „Standort automatisch“:
+
+* **Aus:** fester Ort (Suche oder Liste „Zuletzt verwendet“).
+* **Im Hintergrund:** vor jeder Wetteraktualisierung wird zuerst der Standort bestimmt
+  (ungefähr, über WLAN/Mobilfunk), dann das Wetter geladen. Braucht die Standort-Erlaubnis
+  „Immer zulassen“ (App-Einstellungen → Berechtigungen → Standort).
+* **Nur beim Öffnen:** der Standort wird nur beim Öffnen von WeatherPilot bestimmt.
+
+Der Ort wechselt erst ab 3 km Entfernung; der Ortsname kommt von OpenStreetMap.
+Wählst Du von Hand einen Ort, springt der Modus auf „Aus“.
+Langer Druck auf den angezeigten Ort → „Speichern“ legt ihn in „Zuletzt verwendet“ ab.
+
+## Größe
+
+Wird das Widget niedriger gezogen, fallen von unten nach oben Fußzeile (mit Zahnrad),
+Tagesvorschau, Stundenleiste und die vier Werte weg; bei schmalem Widget zeigt die
+Stundenleiste 6 oder 4 statt 8 Zeitpunkte. Die Einstellungen erreichst Du immer über das
+App-Symbol.

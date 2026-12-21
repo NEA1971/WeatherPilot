@@ -25,6 +25,7 @@ data class Settings(
     val intervalMin: Int = 180,          // 30, 60, 120, 180, 360
     val wifiOnly: Boolean = false,
     val recent: List<RecentPlace> = emptyList(),   // zuletzt verwendete Orte, neuester zuerst
+    val locMode: String = LOC_OFF,                 // off, background, open
 ) {
     val hasLocation: Boolean get() = !lat.isNaN() && !lon.isNaN()
 
@@ -40,6 +41,9 @@ data class Settings(
         timezone = p.timezone,
         recent = (listOf(p) + recent.filterNot { it.sameAs(p) }).take(MAX_RECENT),
     )
+
+    /** Der aktuelle Ort als Eintrag für die Liste der letzten Orte. */
+    fun currentAsRecent(): RecentPlace = RecentPlace(locName, locDetail, lat, lon, timezone)
 
     fun isCurrent(p: RecentPlace): Boolean = hasLocation && p.sameAs(lat, lon)
 
@@ -66,11 +70,15 @@ data class Settings(
             .putInt("intervalMin", intervalMin)
             .putBoolean("wifiOnly", wifiOnly)
             .putString("recent", RecentPlace.toJson(recent))
+            .putString("locMode", locMode)
             .apply()
     }
 
     companion object {
         const val MAX_RECENT = 5
+        const val LOC_OFF = "off"
+        const val LOC_BACKGROUND = "background"
+        const val LOC_OPEN = "open"
         val DEFAULT_SLOTS = listOf(Param.PRESSURE, Param.PRECIP, Param.SUNRISE, Param.SUNSET)
 
         fun prefs(ctx: Context): SharedPreferences =
@@ -101,6 +109,7 @@ data class Settings(
                 intervalMin = p.getInt("intervalMin", d.intervalMin),
                 wifiOnly = p.getBoolean("wifiOnly", d.wifiOnly),
                 recent = RecentPlace.fromJson(p.getString("recent", null)),
+                locMode = p.getString("locMode", LOC_OFF) ?: LOC_OFF,
             ).let { if (p.contains("recent")) it else it.withCurrentInRecent() }
         }
     }

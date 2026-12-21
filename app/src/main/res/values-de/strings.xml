@@ -76,6 +76,17 @@
     <string name="recent_places">Zuletzt verwendet</string>
     <string name="current_place">aktuell</string>
     <string name="remove_place">Entfernen</string>
+    <string name="long_press_hint">Lange drücken, um den Ort in die Liste zu speichern</string>
+    <string name="save_place">Speichern</string>
+    <string name="place_saved">Ort gespeichert</string>
+    <string name="loc_mode">Standort automatisch</string>
+    <string name="loc_off">Aus</string>
+    <string name="loc_background">Im Hintergrund</string>
+    <string name="loc_open">Nur beim Öffnen</string>
+    <string name="loc_need_permission">Standort-Erlaubnis fehlt – es wird der feste Ort verwendet.</string>
+    <string name="loc_need_background">Für „Im Hintergrund“ bitte in den App-Einstellungen unter Berechtigungen → Standort „Immer zulassen“ wählen.</string>
+    <string name="open_app_settings">App-Einstellungen öffnen</string>
+    <string name="locate_now">Standort jetzt bestimmen</string>
     <string name="sec_units">Einheiten</string>
     <string name="unit_temp">Temperatur</string>
     <string name="unit_wind">Windgeschwindigkeit</string>

@@ -18,6 +18,9 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.text.format.DateFormat
 import android.text.style.RelativeSizeSpan
+import android.content.res.Configuration
+import android.os.Build
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import java.time.LocalDateTime
@@ -48,6 +51,11 @@ object WidgetRenderer {
         R.id.h4_temp, R.id.h5_temp, R.id.h6_temp, R.id.h7_temp,
     )
 
+    private val H_BOX = intArrayOf(
+        R.id.h0_box, R.id.h1_box, R.id.h2_box, R.id.h3_box,
+        R.id.h4_box, R.id.h5_box, R.id.h6_box, R.id.h7_box,
+    )
+
     private val D_ICON = intArrayOf(R.id.d0_icon, R.id.d1_icon, R.id.d2_icon, R.id.d3_icon)
     private val D_LABEL = intArrayOf(R.id.d0_label, R.id.d1_label, R.id.d2_label, R.id.d3_label)
     private val D_TEMP = intArrayOf(R.id.d0_temp, R.id.d1_temp, R.id.d2_temp, R.id.d3_temp)
@@ -56,10 +64,54 @@ object WidgetRenderer {
         val mgr = AppWidgetManager.getInstance(ctx)
         val ids = mgr.getAppWidgetIds(ComponentName(ctx, WeatherWidgetProvider::class.java))
         if (ids.isEmpty()) return
-        mgr.updateAppWidget(ids, build(ctx))
+        for (id in ids) {
+            val (w, h) = sizeDp(ctx, mgr, id)
+            mgr.updateAppWidget(id, build(ctx, w, h))
+        }
     }
 
-    fun build(ctx: Context): RemoteViews {
+    /** Tatsächliche Größe des Widgets in dp, wie sie der Launcher meldet (0 = unbekannt). */
+    private fun sizeDp(ctx: Context, mgr: AppWidgetManager, id: Int): Pair<Float, Float> {
+        val o = mgr.getAppWidgetOptions(id) ?: return 0f to 0f
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            @Suppress("DEPRECATION")
+            val sizes = o.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+            val first = sizes?.firstOrNull()
+            if (first != null && first.width > 0f && first.height > 0f) return first.width to first.height
+        }
+        val minW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+        val maxW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
+        val minH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+        val maxH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+        val landscape = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        return if (landscape) maxW.toFloat() to minH.toFloat() else minW.toFloat() to maxH.toFloat()
+    }
+
+    /** Anzahl der Zeitpunkte in der Stundenleiste (inkl. "Jetzt") je nach Breite. */
+    private fun hourCount(w: Float): Int = when {
+        w <= 0f || w >= 300f -> 8
+        w >= 230f -> 6
+        else -> 4
+    }
+
+    /** Bereiche von unten nach oben ausblenden, wenn das Widget niedriger ist. */
+    private fun applyHeight(v: RemoteViews, h: Float) {
+        val known = h > 0f
+        val slots = !known || h >= 200f
+        val hourly = !known || h >= 260f
+        val daily = !known || h >= 325f
+        val footer = !known || h >= 340f
+        fun vis(b: Boolean) = if (b) View.VISIBLE else View.GONE
+        v.setViewVisibility(R.id.div_slots, vis(slots))
+        v.setViewVisibility(R.id.row_slots, vis(slots))
+        v.setViewVisibility(R.id.div_hourly, vis(hourly))
+        v.setViewVisibility(R.id.row_hourly, vis(hourly))
+        v.setViewVisibility(R.id.div_daily, vis(daily))
+        v.setViewVisibility(R.id.row_daily, vis(daily))
+        v.setViewVisibility(R.id.footer, vis(footer))
+    }
+
+    fun build(ctx: Context, widthDp: Float = 0f, heightDp: Float = 0f): RemoteViews {
         val s = Settings.load(ctx)
         val v = RemoteViews(ctx.packageName, R.layout.widget_weather)
 
@@ -89,6 +141,7 @@ object WidgetRenderer {
 
         v.setViewVisibility(R.id.msg, View.GONE)
         v.setViewVisibility(R.id.content, View.VISIBLE)
+        applyHeight(v, heightDp)
 
         // Antippen öffnet yr.no für den Ort
         val url = String.format(Locale.US, "https://www.yr.no/en/forecast/daily-table/%.3f,%.3f", s.lat, s.lon)
@@ -163,8 +216,11 @@ object WidgetRenderer {
         )
 
         // Zeile 5: Stundenleiste
-        val hours = pickHours(w, s, tz)
+        val count = hourCount(widthDp)
+        val hours = pickHours(w, s, tz).take(count - 1)
         for (i in 0 until 8) {
+            v.setViewVisibility(H_BOX[i], if (i < count) View.VISIBLE else View.GONE)
+            if (i >= count) continue
             if (i == 0) {
                 v.setImageViewResource(H_ICON[0], Fmt.icon(c.code, c.isDay))
                 v.setTextViewText(H_TIME[0], ctx.getString(R.string.now))

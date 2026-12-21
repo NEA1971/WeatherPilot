@@ -1,13 +1,21 @@
 package io.github.nea1971.weatherpilot
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings as AndroidSettings
 import android.os.Bundle
 import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -84,6 +92,7 @@ class SettingsActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SettingsScreen() {
     val ctx = LocalContext.current
@@ -100,11 +109,69 @@ private fun SettingsScreen() {
     }
 
     fun selectPlace(p: RecentPlace) {
-        update(s.withPlace(p))
+        update(s.withPlace(p).copy(locMode = Settings.LOC_OFF))
         WeatherCache.clear(ctx)
         WidgetRenderer.updateAll(ctx)
         UpdateScheduler.schedule(ctx, replace = false)
         UpdateScheduler.runNow(ctx)
+    }
+
+    var hasLoc by remember { mutableStateOf(LocationHelper.hasLocationPermission(ctx)) }
+    var hasBg by remember { mutableStateOf(LocationHelper.hasBackgroundPermission(ctx)) }
+    var locating by remember { mutableStateOf(false) }
+    var pendingMode by remember { mutableStateOf<String?>(null) }
+
+    fun locateNow() {
+        if (locating || !LocationHelper.hasLocationPermission(ctx)) return
+        locating = true
+        scope.launch {
+            val before = s
+            val n = runCatching { LocationHelper.refresh(ctx, before) }.getOrDefault(before)
+            if (n != before) {
+                s = n
+                WidgetRenderer.updateAll(ctx)
+                UpdateScheduler.runNow(ctx)
+            }
+            locating = false
+        }
+    }
+
+    val bgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        hasBg = LocationHelper.hasBackgroundPermission(ctx)
+    }
+    val locLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasLoc = granted
+        val mode = pendingMode
+        pendingMode = null
+        if (granted && mode != null) {
+            update(s.copy(locMode = mode))
+            locateNow()
+            if (mode == Settings.LOC_BACKGROUND && !LocationHelper.hasBackgroundPermission(ctx)) {
+                bgLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            }
+        }
+    }
+
+    fun chooseMode(mode: String) {
+        if (mode == Settings.LOC_OFF) {
+            update(s.copy(locMode = mode))
+            return
+        }
+        if (!LocationHelper.hasLocationPermission(ctx)) {
+            pendingMode = mode
+            locLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+            return
+        }
+        update(s.copy(locMode = mode))
+        locateNow()
+        if (mode == Settings.LOC_BACKGROUND && !LocationHelper.hasBackgroundPermission(ctx)) {
+            bgLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        }
+    }
+
+    // Beim Öffnen der App: Standort aktualisieren (Modus "Im Hintergrund" und "Nur beim Öffnen")
+    LaunchedEffect(Unit) {
+        if (s.locMode != Settings.LOC_OFF) locateNow()
     }
 
     var query by remember { mutableStateOf("") }
@@ -116,6 +183,8 @@ private fun SettingsScreen() {
     LaunchedEffect(Unit) {
         while (true) {
             fetchedAt = WeatherCache.fetchedAt(ctx)
+            hasLoc = LocationHelper.hasLocationPermission(ctx)
+            hasBg = LocationHelper.hasBackgroundPermission(ctx)
             delay(2000)
         }
     }
@@ -153,10 +222,77 @@ private fun SettingsScreen() {
         // ---------- Ort ----------
         item { Section(stringResource(R.string.sec_location)) }
         item { Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                if (s.hasLocation) s.placeLabel else stringResource(R.string.no_location),
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            var placeMenu by remember { mutableStateOf(false) }
+            Box {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .combinedClickable(
+                            enabled = s.hasLocation,
+                            onClick = {},
+                            onLongClick = { placeMenu = true },
+                        )
+                        .padding(vertical = 4.dp),
+                ) {
+                    Text(
+                        if (s.hasLocation) s.placeLabel else stringResource(R.string.no_location),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    if (s.hasLocation) {
+                        Text(stringResource(R.string.long_press_hint), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                DropdownMenu(expanded = placeMenu, onDismissRequest = { placeMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.save_place)) },
+                        onClick = {
+                            placeMenu = false
+                            val cur = s.currentAsRecent()
+                            update(
+                                s.copy(
+                                    recent = (listOf(cur) + s.recent.filterNot { it.sameAs(cur) })
+                                        .take(Settings.MAX_RECENT),
+                                ),
+                            )
+                            Toast.makeText(ctx, R.string.place_saved, Toast.LENGTH_SHORT).show()
+                        },
+                    )
+                }
+            }
+            Choice(
+                stringResource(R.string.loc_mode), s.locMode,
+                listOf(
+                    Settings.LOC_OFF to stringResource(R.string.loc_off),
+                    Settings.LOC_BACKGROUND to stringResource(R.string.loc_background),
+                    Settings.LOC_OPEN to stringResource(R.string.loc_open),
+                ),
+            ) { chooseMode(it) }
+            if (s.locMode != Settings.LOC_OFF) {
+                if (!hasLoc) {
+                    Text(stringResource(R.string.loc_need_permission), color = MaterialTheme.colorScheme.error)
+                } else if (s.locMode == Settings.LOC_BACKGROUND && !hasBg) {
+                    Text(stringResource(R.string.loc_need_background), color = MaterialTheme.colorScheme.error)
+                }
+                if (!hasLoc || (s.locMode == Settings.LOC_BACKGROUND && !hasBg)) {
+                    TextButton(onClick = {
+                        ctx.startActivity(
+                            Intent(
+                                AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", ctx.packageName, null),
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }) { Text(stringResource(R.string.open_app_settings)) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(enabled = hasLoc && !locating, onClick = { locateNow() }) {
+                        Text(stringResource(R.string.locate_now))
+                    }
+                    if (locating) {
+                        Spacer(Modifier.width(12.dp))
+                        CircularProgressIndicator(modifier = Modifier.padding(4.dp))
+                    }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(

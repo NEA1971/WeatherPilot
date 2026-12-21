@@ -51,7 +51,11 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
 
     override suspend fun doWork(): Result {
         val ctx = applicationContext
-        val s = Settings.load(ctx)
+        var s = Settings.load(ctx)
+        // Modus "Im Hintergrund": zuerst den Standort aktualisieren, dann das Wetter laden
+        if (s.locMode == Settings.LOC_BACKGROUND && LocationHelper.hasBackgroundPermission(ctx)) {
+            s = runCatching { LocationHelper.refresh(ctx, s) }.getOrDefault(s)
+        }
         if (!s.hasLocation) {
             WidgetRenderer.updateAll(ctx)
             return Result.success()
