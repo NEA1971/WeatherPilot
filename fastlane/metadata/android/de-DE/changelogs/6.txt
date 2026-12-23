@@ -1,0 +1,1 @@
+* Die Ortssuche versteht jetzt auch Koordinaten (dezimal oder Grad/Minuten/Sekunden)

@@ -1,0 +1,1 @@
+* The location search also accepts coordinates (decimal or degrees/minutes/seconds)

@@ -1,4 +1,4 @@
-# WeatherPilot – Anleitung (Version 0.4.0)
+# WeatherPilot – Anleitung (Version 0.4.1)
 
 ## Bauen
 
@@ -6,7 +6,7 @@ Die Android-Werkzeuge sind von GridPilot schon eingerichtet (~/Android/Sdk, Java
 ZIP-Datei in den Nextcloud-Ordner WeatherPilot legen, dann ein Befehl im Terminal
 (Handy per USB, USB-Debugging an):
 
-    cd ~/Nextcloud@OMV/Claude/WeatherPilot && rm -rf WeatherPilot_2026-12-23a && unzip -q WeatherPilot_2026-12-23a.zip && cd WeatherPilot_2026-12-23a && chmod +x build.sh gradlew && WEATHERPILOT_COPY_DIR=~/Nextcloud@OMV/Claude/WeatherPilot ./build.sh
+    cd ~/Nextcloud@OMV/Claude/WeatherPilot && rm -rf WeatherPilot_2026-12-23b && unzip -q WeatherPilot_2026-12-23b.zip && cd WeatherPilot_2026-12-23b && chmod +x build.sh gradlew && WEATHERPILOT_COPY_DIR=~/Nextcloud@OMV/Claude/WeatherPilot ./build.sh
 
 Beim ersten Bauen lädt Gradle einige Bausteine nach (WorkManager), das dauert etwas.
 Die fertige APK liegt danach auch im Nextcloud-Ordner WeatherPilot.
@@ -60,3 +60,9 @@ zusammen mit einer Wetteraktualisierung) und „Jetzt prüfen“. Gibt es eine n
 in der Fußzeile des Widgets „Update x.y.z“; Antippen öffnet den Dialog mit der Download-Seite.
 „Überspringen“ blendet den Hinweis für diese Version aus. Ist das Widget so niedrig, dass die
 Fußzeile fehlt, erscheint der Dialog beim Öffnen von WeatherPilot.
+
+## Koordinaten suchen (ab 0.4.1)
+
+Im Suchfeld gehen auch Koordinaten, erst Breite, dann Länge: „49,62823, 10,90914“,
+„49.62823, 10.90914“, „49.62823 N, 10.90914 O“ oder „49°37'41.6"N 10°54'32.9"E“.
+Den Ortsnamen liefert OpenStreetMap, das Wetter wird für genau diesen Punkt geladen.

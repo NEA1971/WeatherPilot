@@ -65,7 +65,8 @@
     <string name="wc_unknown">Unbekannt</string>
     <string name="sec_location">Ort</string>
     <string name="no_location">Noch kein Ort gewählt</string>
-    <string name="search_hint">Ort suchen</string>
+    <string name="search_hint">Ort oder Koordinaten</string>
+    <string name="search_bad_coords">Diese Koordinaten sind ungültig (Breite bis 90, Länge bis 180).</string>
     <string name="search">Suchen</string>
     <string name="search_none">Kein Ort gefunden</string>
     <string name="search_failed">Suche fehlgeschlagen: %1$s</string>

@@ -208,11 +208,36 @@ private fun SettingsScreen() {
 
     fun search() {
         if (query.isBlank() || searching) return
-        searching = true
         searchError = null
+        val coords = Coordinates.parse(query)
+        if (coords != null && !coords.valid) {
+            results = emptyList()
+            searchError = ctx.getString(R.string.search_bad_coords)
+            return
+        }
+        searching = true
         scope.launch {
+            val lang = Locale.getDefault().language
+            if (coords != null) {
+                // Koordinaten: genau diesen Punkt anbieten, Ortsname über OpenStreetMap (falls erreichbar)
+                val place = withContext(Dispatchers.IO) {
+                    runCatching { LocationHelper.reverse(coords.lat, coords.lon, lang) }.getOrNull()
+                }
+                results = listOf(
+                    OpenMeteo.Place(
+                        name = place?.first
+                            ?: String.format(Locale.getDefault(), "%.3f, %.3f", coords.lat, coords.lon),
+                        admin1 = place?.second ?: "",
+                        country = "",
+                        lat = coords.lat,
+                        lon = coords.lon,
+                        timezone = "", // kommt aus den Wetterdaten (timezone=auto)
+                    ),
+                )
+                searching = false
+                return@launch
+            }
             try {
-                val lang = Locale.getDefault().language
                 results = withContext(Dispatchers.IO) { OpenMeteo.searchPlaces(query, lang) }
                 if (results.isEmpty()) searchError = ctx.getString(R.string.search_none)
             } catch (e: Exception) {

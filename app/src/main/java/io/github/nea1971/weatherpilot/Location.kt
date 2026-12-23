@@ -102,7 +102,7 @@ object LocationHelper {
     }
 
     /** Ortsname (Stadt/Gemeinde) und Zusatz (Region, Land) über Nominatim. Nicht im Haupt-Thread. */
-    private fun reverse(lat: Double, lon: Double, lang: String): Pair<String, String>? {
+    fun reverse(lat: Double, lon: Double, lang: String): Pair<String, String>? {
         val url = String.format(
             Locale.US,
             "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=%.4f&lon=%.4f&zoom=10&accept-language=%s",

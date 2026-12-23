@@ -65,7 +65,8 @@
     <string name="wc_unknown">Unknown</string>
     <string name="sec_location">Location</string>
     <string name="no_location">No location chosen yet</string>
-    <string name="search_hint">Search for a place</string>
+    <string name="search_hint">Place or coordinates</string>
+    <string name="search_bad_coords">These coordinates are not valid (latitude up to 90, longitude up to 180).</string>
     <string name="search">Search</string>
     <string name="search_none">No place found</string>
     <string name="search_failed">Search failed: %1$s</string>
