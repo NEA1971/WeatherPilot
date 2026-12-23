@@ -1,0 +1,125 @@
+# Baut die APKs, signiert sie und legt bei einer neuen Versionsnummer automatisch ein Release an.
+#
+# Für eine weitere App: Datei übernehmen, die Werte unter "env" anpassen und im Repo unter
+# Settings > Secrets and variables > Actions das Secret ANDROID_KEYSTORE_BASE64 anlegen.
+# Ohne das Secret wird nur testweise gebaut (unsigniert, kein Release).
+name: APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  APP_NAME: WeatherPilot
+  NAME_SEP: "_"        # Trennzeichen im Dateinamen
+  TAG_PREFIX: "v"       # Vorsatz der Release-Tags
+  KEY_ALIAS: androiddebugkey
+  # SHA-256 des Signaturzertifikats: nur damit signierte APKs lassen sich als Update installieren
+  CERT_SHA256: c203dc1c65954e42a188ac583f0803fb4b69a5af3824f0ed36ccc815555096db
+
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # zum Anlegen des Releases
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Version lesen
+        id: version
+        run: |
+          name="$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -n1)"
+          code="$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts | head -n1)"
+          [[ "$name" =~ ^[0-9A-Za-z.+-]+$ && -n "$code" ]] || { echo "::error::Version nicht lesbar"; exit 1; }
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Release-APKs bauen
+        run: bash ./gradlew --no-daemon assembleRelease
+
+      - name: Signieren und prüfen
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          # Standardpasswort des Android-Testschlüssels, falls kein eigenes hinterlegt ist
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'android' }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          mkdir -p dist
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)"
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 fehlt - nur Testbuild, kein Release"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          else
+            ks="$RUNNER_TEMP/app.keystore"
+            trap 'rm -f "$ks"' EXIT
+            printf '%s' "$KEYSTORE_BASE64" | base64 -di > "$ks" || { echo "::error::Secret ist kein gültiges Base64"; exit 1; }
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          fi
+          shopt -s globstar nullglob
+          count=0
+          for apk in app/build/outputs/apk/**/release/*.apk; do
+            flavor="${apk#app/build/outputs/apk/}"; flavor="${flavor%%/*}"
+            case "$flavor" in release|standard) suffix="" ;; *) suffix="-$flavor" ;; esac
+            out="dist/${APP_NAME}${NAME_SEP}${VERSION}${suffix}.apk"
+            "$bt/zipalign" -c -P 16 4 "$apk"
+            if [ -n "$KEYSTORE_BASE64" ]; then
+              "$bt/apksigner" sign --ks "$ks" --ks-key-alias "$KEY_ALIAS" \
+                --ks-pass env:KEYSTORE_PASSWORD --out "$out" "$apk"
+              cert="$("$bt/apksigner" verify --min-sdk-version 29 --print-certs "$out" | grep -oiE 'SHA-256 digest: [0-9a-f]{64}' | head -n1 | awk '{print $NF}')"
+              [ "$cert" = "$CERT_SHA256" ] || { echo "::error::Falscher Schlüssel: $cert"; exit 1; }
+            else
+              cp "$apk" "${out%.apk}-unsigned.apk"
+            fi
+            count=$((count + 1))
+          done
+          [ "$count" -gt 0 ] || { echo "::error::Keine APK gefunden"; exit 1; }
+          rm -f dist/*.idsig
+          ls -l dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: apk-${{ steps.version.outputs.name }}
+          path: dist/*.apk
+          retention-days: 14
+
+      - name: Release anlegen (nur bei neuer Version)
+        if: steps.sign.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.name }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: |
+          tag="${TAG_PREFIX}${VERSION}"
+          tags="$(gh release list --limit 200 --json tagName --jq '.[].tagName')"
+          if grep -qxF "$tag" <<< "$tags"; then
+            echo "::notice::Release $tag gibt es schon - nichts angelegt"
+            exit 0
+          fi
+          # Beschreibung: fastlane-Changelogs, sonst der Text des letzten Commits
+          notes="$RUNNER_TEMP/notes.md"; : > "$notes"
+          for lang in en-US de-DE; do
+            f="fastlane/metadata/android/$lang/changelogs/$CODE.txt"
+            if [ -f "$f" ]; then { echo "**$lang**"; echo; cat "$f"; echo; } >> "$notes"; fi
+          done
+          [ -s "$notes" ] || git log -1 --format=%b > "$notes"
+          gh release create "$tag" dist/*.apk --target "$GITHUB_SHA" \
+            --title "$APP_NAME $VERSION" --notes-file "$notes"
