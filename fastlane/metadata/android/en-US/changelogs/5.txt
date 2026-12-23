@@ -1,0 +1,2 @@
+* Update check via GitHub: once a day (can be switched off) or on demand in the settings
+* A hint in the widget shows when a new version is available

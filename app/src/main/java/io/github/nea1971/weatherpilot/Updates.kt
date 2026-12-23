@@ -50,6 +50,13 @@ class WeatherWidgetProvider : AppWidgetProvider() {
 class UpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
     override suspend fun doWork(): Result {
+        val result = refreshWeather()
+        // Einmal täglich nach einer neuen App-Version sehen (abschaltbar), Hinweis erscheint im Widget
+        if (UpdateChecker.autoCheck(applicationContext)) WidgetRenderer.updateAll(applicationContext)
+        return result
+    }
+
+    private suspend fun refreshWeather(): Result {
         val ctx = applicationContext
         var s = Settings.load(ctx)
         // Modus "Im Hintergrund": zuerst den Standort aktualisieren, dann das Wetter laden

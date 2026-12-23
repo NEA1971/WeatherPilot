@@ -11,6 +11,7 @@ A privacy-friendly weather widget for Android. No account, no ads, no tracking.
 * Tapping the widget opens the forecast for the location on yr.no
 * The last 5 locations are remembered for quick switching
 * Optional automatic location (approximate, Wi-Fi/cell based): off, in the background before each weather update, or only when opening the app; place names via OpenStreetMap (Nominatim)
+* Checks GitHub for a new version once a day (can be switched off) or on demand; a hint appears in the widget, nothing is downloaded automatically
 * The widget adapts when resized: sections are hidden from the bottom up, fewer hours when narrow
 
 Weather data: [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Place names: © OpenStreetMap contributors (ODbL). No API key required.
@@ -32,6 +33,7 @@ Ein datensparsames Wetter-Widget für Android. Kein Konto, keine Werbung, kein T
 * Antippen des Widgets öffnet die Vorhersage für den Ort auf yr.no
 * Die letzten 5 Orte werden gemerkt und lassen sich schnell wechseln
 * Optional automatischer Standort (ungefähr, über WLAN/Mobilfunk): aus, im Hintergrund vor jeder Wetteraktualisierung oder nur beim Öffnen der App; Ortsnamen über OpenStreetMap (Nominatim)
+* Sucht einmal täglich (abschaltbar) oder auf Knopfdruck auf GitHub nach einer neuen Version; der Hinweis erscheint im Widget, heruntergeladen wird nichts automatisch
 * Das Widget passt sich beim Verkleinern an: Bereiche fallen von unten nach oben weg, bei schmalem Widget weniger Stunden
 
 Wetterdaten: [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Ortsnamen: © OpenStreetMap-Mitwirkende (ODbL). Kein API-Schlüssel nötig.

@@ -1,4 +1,4 @@
-# WeatherPilot – Anleitung (Version 0.3.0)
+# WeatherPilot – Anleitung (Version 0.4.0)
 
 ## Bauen
 
@@ -6,7 +6,7 @@ Die Android-Werkzeuge sind von GridPilot schon eingerichtet (~/Android/Sdk, Java
 ZIP-Datei in den Nextcloud-Ordner WeatherPilot legen, dann ein Befehl im Terminal
 (Handy per USB, USB-Debugging an):
 
-    cd ~/Nextcloud@OMV/Claude/WeatherPilot && rm -rf WeatherPilot_2026-12-21d && unzip -q WeatherPilot_2026-12-21d.zip && cd WeatherPilot_2026-12-21d && chmod +x build.sh gradlew && WEATHERPILOT_COPY_DIR=~/Nextcloud@OMV/Claude/WeatherPilot ./build.sh
+    cd ~/Nextcloud@OMV/Claude/WeatherPilot && rm -rf WeatherPilot_2026-12-23a && unzip -q WeatherPilot_2026-12-23a.zip && cd WeatherPilot_2026-12-23a && chmod +x build.sh gradlew && WEATHERPILOT_COPY_DIR=~/Nextcloud@OMV/Claude/WeatherPilot ./build.sh
 
 Beim ersten Bauen lädt Gradle einige Bausteine nach (WorkManager), das dauert etwas.
 Die fertige APK liegt danach auch im Nextcloud-Ordner WeatherPilot.
@@ -52,3 +52,11 @@ Wird das Widget niedriger gezogen, fallen von unten nach oben Fußzeile (mit Zah
 Tagesvorschau, Stundenleiste und die vier Werte weg; bei schmalem Widget zeigt die
 Stundenleiste 6 oder 4 statt 8 Zeitpunkte. Die Einstellungen erreichst Du immer über das
 App-Symbol.
+
+## App-Updates (ab 0.4.0)
+
+In den Einstellungen unter „App-Updates“: Schalter für die automatische Suche (einmal täglich,
+zusammen mit einer Wetteraktualisierung) und „Jetzt prüfen“. Gibt es eine neue Version, steht
+in der Fußzeile des Widgets „Update x.y.z“; Antippen öffnet den Dialog mit der Download-Seite.
+„Überspringen“ blendet den Hinweis für diese Version aus. Ist das Widget so niedrig, dass die
+Fußzeile fehlt, erscheint der Dialog beim Öffnen von WeatherPilot.

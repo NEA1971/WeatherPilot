@@ -264,6 +264,25 @@ object WidgetRenderer {
         val stamp = if (fetched > 0) DateFormat.getTimeFormat(ctx).format(Date(fetched)) else "--"
         v.setTextViewText(R.id.updated, ctx.getString(R.string.updated_at, stamp))
 
+        // Hinweis auf eine neue App-Version, Antippen öffnet den Update-Dialog
+        val upd = UpdateChecker.available(ctx)
+        if (upd == null) {
+            v.setViewVisibility(R.id.update_hint, View.GONE)
+        } else {
+            v.setViewVisibility(R.id.update_hint, View.VISIBLE)
+            v.setTextViewText(R.id.update_hint, ctx.getString(R.string.upd_hint, upd.version))
+            v.setOnClickPendingIntent(
+                R.id.update_hint,
+                PendingIntent.getActivity(
+                    ctx, 4,
+                    Intent(ctx, SettingsActivity::class.java)
+                        .setAction(UpdateChecker.ACTION_SHOW)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+        }
+
         return v
     }
 

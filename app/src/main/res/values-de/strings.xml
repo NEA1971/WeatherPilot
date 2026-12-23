@@ -112,6 +112,17 @@
     <string name="last_update">Letzte Aktualisierung: %1$s</string>
     <string name="update_now">Jetzt aktualisieren</string>
     <string name="update_started">Aktualisierung gestartet</string>
+    <string name="sec_app_updates">App-Updates</string>
+    <string name="upd_auto">Automatisch nach Updates suchen (einmal täglich)</string>
+    <string name="upd_check_now">Jetzt prüfen</string>
+    <string name="upd_failed">Update-Prüfung fehlgeschlagen. Besteht eine Internetverbindung?</string>
+    <string name="upd_none">WeatherPilot ist aktuell (%1$s).</string>
+    <string name="upd_hint">Update %1$s</string>
+    <string name="upd_title">Update verfügbar: %1$s</string>
+    <string name="upd_text">Installiert: %1$s.\n\nLade auf der Download-Seite die Datei %2$s.</string>
+    <string name="upd_open">Zur Download-Seite</string>
+    <string name="upd_skip">Überspringen</string>
+    <string name="upd_later">Später</string>
     <string name="sec_about">Über</string>
     <string name="about_text">WeatherPilot %1$s – freie Software (GPLv3), ohne Werbung und Tracking.\nWetterdaten: Open-Meteo.com (CC BY 4.0). Antippen des Widgets öffnet yr.no.</string>
 </resources>

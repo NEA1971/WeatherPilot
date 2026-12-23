@@ -74,6 +74,8 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Schon gefundenes Update beim Öffnen anzeigen (nicht erneut nach dem Drehen)
+        if (savedInstanceState == null) UpdateChecker.pending = UpdateChecker.available(this)
         setContent {
             val ctx = LocalContext.current
             val dark = isSystemInDarkTheme()
@@ -86,9 +88,16 @@ class SettingsActivity : ComponentActivity() {
             MaterialTheme(colorScheme = scheme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     SettingsScreen()
+                    UpdateDialog()
                 }
             }
         }
+    }
+
+    /** Antippen des Update-Hinweises im Widget, während die App schon offen ist. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == UpdateChecker.ACTION_SHOW) UpdateChecker.pending = UpdateChecker.available(this)
     }
 }
 
@@ -172,6 +181,14 @@ private fun SettingsScreen() {
     // Beim Öffnen der App: Standort aktualisieren (Modus "Im Hintergrund" und "Nur beim Öffnen")
     LaunchedEffect(Unit) {
         if (s.locMode != Settings.LOC_OFF) locateNow()
+    }
+
+    // Beim Öffnen auch nach Updates sehen, falls die tägliche Prüfung fällig ist
+    LaunchedEffect(Unit) {
+        if (UpdateChecker.autoCheck(ctx)) {
+            WidgetRenderer.updateAll(ctx)
+            UpdateChecker.pending = UpdateChecker.available(ctx)
+        }
     }
 
     var query by remember { mutableStateOf("") }
@@ -472,6 +489,37 @@ private fun SettingsScreen() {
                     Toast.makeText(ctx, R.string.update_started, Toast.LENGTH_SHORT).show()
                 },
             ) { Text(stringResource(R.string.update_now)) }
+        } }
+
+        // ---------- App-Updates ----------
+        item { Section(stringResource(R.string.sec_app_updates)) }
+        item { Column(modifier = Modifier.fillMaxWidth()) {
+            var autoUpdate by remember { mutableStateOf(UpdateChecker.isAuto(ctx)) }
+            var checking by remember { mutableStateOf(false) }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+            ) {
+                Text(stringResource(R.string.upd_auto), modifier = Modifier.weight(1f))
+                Switch(checked = autoUpdate, onCheckedChange = {
+                    autoUpdate = it
+                    UpdateChecker.setAuto(ctx, it)
+                })
+            }
+            OutlinedButton(
+                enabled = !checking,
+                onClick = {
+                    checking = true
+                    scope.launch {
+                        val msg = UpdateChecker.checkNow(ctx)
+                        checking = false
+                        WidgetRenderer.updateAll(ctx)
+                        if (msg != null) Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+                    }
+                },
+            ) { Text(stringResource(R.string.upd_check_now)) }
         } }
 
         // ---------- Über ----------

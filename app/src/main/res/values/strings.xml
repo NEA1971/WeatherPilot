@@ -112,6 +112,17 @@
     <string name="last_update">Last update: %1$s</string>
     <string name="update_now">Update now</string>
     <string name="update_started">Update started</string>
+    <string name="sec_app_updates">App updates</string>
+    <string name="upd_auto">Check for updates automatically (once a day)</string>
+    <string name="upd_check_now">Check now</string>
+    <string name="upd_failed">Update check failed. Is there an internet connection?</string>
+    <string name="upd_none">WeatherPilot is up to date (%1$s).</string>
+    <string name="upd_hint">Update %1$s</string>
+    <string name="upd_title">Update available: %1$s</string>
+    <string name="upd_text">Installed: %1$s.\n\nDownload the file %2$s from the download page.</string>
+    <string name="upd_open">Open download page</string>
+    <string name="upd_skip">Skip</string>
+    <string name="upd_later">Later</string>
     <string name="sec_about">About</string>
     <string name="about_text">WeatherPilot %1$s – free software (GPLv3), no ads, no tracking.\nWeather data: Open-Meteo.com (CC BY 4.0). Tapping the widget opens yr.no.</string>
 </resources>

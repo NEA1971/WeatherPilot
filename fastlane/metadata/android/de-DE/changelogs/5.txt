@@ -1,0 +1,2 @@
+* Update-Suche über GitHub: einmal täglich (abschaltbar) oder auf Knopfdruck in den Einstellungen
+* Hinweis im Widget, wenn es eine neue Version gibt
