@@ -10,6 +10,9 @@
     <string name="min_max">Min %1$s  |  Max %2$s</string>
     <string name="now">Now</string>
     <string name="today">Today</string>
+    <string name="widget_failed">Weather for %1$s could not be loaded.\nTap to try again</string>
+    <string name="updated_failed">Updated %1$s · tap to retry</string>
+    <string name="load_failed">Weather could not be loaded. Is there an internet connection?</string>
     <string name="updated_at">Updated %1$s · Open-Meteo</string>
     <string name="date_format">EEEE, MMMM d</string>
     <string name="dir_n">N</string>

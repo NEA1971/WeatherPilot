@@ -1,0 +1,5 @@
+* The previous weather stays visible until the new weather has loaded; no more endless "Loading weather"
+* Failed updates are retried about every 15 minutes, or by tapping the widget
+* Updates no longer interfere with each other
+* Missing place names are filled in later
+* Faster location

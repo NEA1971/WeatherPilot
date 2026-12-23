@@ -132,19 +132,27 @@ object WidgetRenderer {
             return v
         }
 
+        val retry = PendingIntent.getBroadcast(
+            ctx, 5,
+            Intent(ctx, WidgetRefreshReceiver::class.java).setAction(WidgetRefreshReceiver.ACTION_RETRY),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val failed = WeatherCache.failed(ctx)
         val w = WeatherCache.load(ctx)
         if (w == null) {
-            showMessage(v, ctx.getString(R.string.widget_loading, s.placeLabel))
-            v.setOnClickPendingIntent(R.id.root, settingsIntent)
+            showMessage(v, ctx.getString(if (failed) R.string.widget_failed else R.string.widget_loading, s.placeLabel))
+            v.setOnClickPendingIntent(R.id.root, retry)
             return v
         }
+        // Angezeigt wird immer der Ort, zu dem das Wetter gehört (ein neuer Ort erst mit seinem Wetter)
+        val shown = WeatherCache.place(ctx) ?: s.currentAsRecent()
 
         v.setViewVisibility(R.id.msg, View.GONE)
         v.setViewVisibility(R.id.content, View.VISIBLE)
         applyHeight(v, heightDp)
 
         // Antippen öffnet yr.no für den Ort
-        val url = String.format(Locale.US, "https://www.yr.no/en/forecast/daily-table/%.3f,%.3f", s.lat, s.lon)
+        val url = String.format(Locale.US, "https://www.yr.no/en/forecast/daily-table/%.3f,%.3f", shown.lat, shown.lon)
         val browser = PendingIntent.getActivity(
             ctx, 2,
             Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -172,7 +180,7 @@ object WidgetRenderer {
         )
 
         // Zeile 3: Uhr (Ortszeit), Datum, Ort
-        val tz = s.timezone.ifBlank { w.timezone }
+        val tz = shown.timezone.ifBlank { w.timezone }
         if (tz.isNotBlank()) {
             v.setString(R.id.clock, "setTimeZone", tz)
             v.setString(R.id.date, "setTimeZone", tz)
@@ -183,7 +191,7 @@ object WidgetRenderer {
         val dateFormat = ctx.getString(R.string.date_format)
         v.setCharSequence(R.id.date, "setFormat24Hour", dateFormat)
         v.setCharSequence(R.id.date, "setFormat12Hour", dateFormat)
-        v.setTextViewText(R.id.place, s.placeLabel)
+        v.setTextViewText(R.id.place, shown.label)
 
         // Antippen der Uhr öffnet die Uhr-App (Wecker)
         val clockApp = PendingIntent.getActivity(
@@ -262,7 +270,16 @@ object WidgetRenderer {
         // Fußzeile: Stand der Daten
         val fetched = WeatherCache.fetchedAt(ctx)
         val stamp = if (fetched > 0) DateFormat.getTimeFormat(ctx).format(Date(fetched)) else "--"
-        v.setTextViewText(R.id.updated, ctx.getString(R.string.updated_at, stamp))
+        val pendingPlace = !s.isCurrent(shown)
+        v.setTextViewText(
+            R.id.updated,
+            when {
+                failed -> ctx.getString(R.string.updated_failed, stamp)
+                pendingPlace -> ctx.getString(R.string.widget_loading, s.locName)
+                else -> ctx.getString(R.string.updated_at, stamp)
+            },
+        )
+        v.setOnClickPendingIntent(R.id.updated, if (failed || pendingPlace) retry else browser)
 
         // Hinweis auf eine neue App-Version, Antippen öffnet den Update-Dialog
         val upd = UpdateChecker.available(ctx)

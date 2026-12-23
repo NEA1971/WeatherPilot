@@ -8,9 +8,8 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import android.os.CancellationSignal
-import kotlinx.coroutines.Dispatchers
+import android.os.SystemClock
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.IOException
@@ -25,6 +24,9 @@ object LocationHelper {
     /** Ab dieser Entfernung (Meter) wird der Ort gewechselt und der Ortsname neu abgefragt. */
     private const val MIN_DISTANCE_M = 3000f
 
+    /** So alt darf ein bereits bekannter Standort höchstens sein. */
+    private const val KNOWN_MAX_AGE_MS = 10 * 60_000L
+
     fun hasLocationPermission(ctx: Context): Boolean =
         ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
@@ -33,32 +35,29 @@ object LocationHelper {
             ctx.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     /**
-     * Holt einen frischen Standort und übernimmt ihn, wenn er mehr als 3 km vom bisherigen Ort
-     * entfernt ist. Gibt die (ggf. geänderten und gespeicherten) Einstellungen zurück.
-     * GPS-Orte kommen nicht in die Liste der letzten Orte.
+     * Ungefährer Standort. Ohne [fresh] reicht ein bekannter, der höchstens 10 Minuten alt ist;
+     * sonst wird neu gesucht (höchstens 10 bzw. 20 Sekunden), ersatzweise gilt der letzte bekannte.
      */
-    suspend fun refresh(ctx: Context, s: Settings): Settings {
-        if (!hasLocationPermission(ctx)) return s
-        val loc = currentLocation(ctx) ?: lastKnownLocation(ctx) ?: return s
-        if (s.hasLocation) {
-            val d = FloatArray(1)
-            Location.distanceBetween(s.lat, s.lon, loc.latitude, loc.longitude, d)
-            if (d[0] < MIN_DISTANCE_M) return s
+    suspend fun locate(ctx: Context, fresh: Boolean): Location? {
+        if (!hasLocationPermission(ctx)) return null
+        val known = lastKnownLocation(ctx)
+        if (!fresh && known != null) {
+            val ageMs = (SystemClock.elapsedRealtimeNanos() - known.elapsedRealtimeNanos) / 1_000_000L
+            if (ageMs in 0..KNOWN_MAX_AGE_MS) return known
         }
-        val place = runCatching {
-            withContext(Dispatchers.IO) { reverse(loc.latitude, loc.longitude, Locale.getDefault().language) }
-        }.getOrNull()
-        val n = s.copy(
-            locName = place?.first ?: String.format(Locale.getDefault(), "%.3f, %.3f", loc.latitude, loc.longitude),
-            locDetail = place?.second ?: "",
-            lat = loc.latitude,
-            lon = loc.longitude,
-            timezone = "", // wird aus den Wetterdaten übernommen (timezone=auto)
-        )
-        n.save(ctx)
-        WeatherCache.clear(ctx)
-        return n
+        return currentLocation(ctx, if (fresh) 20_000L else 10_000L) ?: known
     }
+
+    /** Liegt [loc] mehr als 3 km vom eingestellten Ort entfernt? */
+    fun isFar(s: Settings, loc: Location): Boolean {
+        val d = FloatArray(1)
+        Location.distanceBetween(s.lat, s.lon, loc.latitude, loc.longitude, d)
+        return d[0] >= MIN_DISTANCE_M
+    }
+
+    /** Ersatzname, solange kein Ortsname bekannt ist. */
+    fun coordinateName(lat: Double, lon: Double): String =
+        String.format(Locale.getDefault(), "%.3f, %.3f", lat, lon)
 
     private fun provider(lm: LocationManager): String? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -70,13 +69,13 @@ object LocationHelper {
         return null
     }
 
-    /** Frischer Standort, höchstens 20 Sekunden warten. Erst ab Android 11, sonst null. */
+    /** Frischer Standort, höchstens [timeoutMs] warten. Erst ab Android 11, sonst null. */
     @SuppressLint("MissingPermission")
-    private suspend fun currentLocation(ctx: Context): Location? {
+    private suspend fun currentLocation(ctx: Context, timeoutMs: Long): Location? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         val lm = ctx.getSystemService(LocationManager::class.java) ?: return null
         val prov = provider(lm) ?: return null
-        return withTimeoutOrNull(20_000L) {
+        return withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine<Location?> { cont ->
                 val cancel = CancellationSignal()
                 cont.invokeOnCancellation { cancel.cancel() }
@@ -97,7 +96,7 @@ object LocationHelper {
         return runCatching {
             lm.getProviders(true)
                 .mapNotNull { lm.getLastKnownLocation(it) }
-                .maxByOrNull { it.time }
+                .maxByOrNull { it.elapsedRealtimeNanos }
         }.getOrNull()
     }
 
@@ -110,8 +109,8 @@ object LocationHelper {
         )
         val con = URL(url).openConnection() as HttpURLConnection
         try {
-            con.connectTimeout = 15_000
-            con.readTimeout = 20_000
+            con.connectTimeout = 10_000
+            con.readTimeout = 10_000
             con.setRequestProperty(
                 "User-Agent",
                 "WeatherPilot/${BuildConfig.VERSION_NAME} (+https://github.com/NEA1971/WeatherPilot)",

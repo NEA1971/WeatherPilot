@@ -45,6 +45,15 @@ data class Settings(
     /** Der aktuelle Ort als Eintrag für die Liste der letzten Orte. */
     fun currentAsRecent(): RecentPlace = RecentPlace(locName, locDetail, lat, lon, timezone)
 
+    /** Diese Einstellungen, aber mit dem Ort aus [o]. */
+    fun withPlaceOf(o: Settings): Settings = copy(
+        locName = o.locName,
+        locDetail = o.locDetail,
+        lat = o.lat,
+        lon = o.lon,
+        timezone = o.timezone,
+    )
+
     fun isCurrent(p: RecentPlace): Boolean = hasLocation && p.sameAs(lat, lon)
 
     /** Ältere Einstellungen ohne Liste: aktuellen Ort als ersten Eintrag übernehmen. */
@@ -125,6 +134,9 @@ data class RecentPlace(
 ) {
     val label: String get() = listOf(name, detail).filter { it.isNotBlank() }.joinToString(", ")
 
+    /** Stehen statt eines Ortsnamens nur Koordinaten da? */
+    val nameMissing: Boolean get() = detail.isBlank() && (name.isBlank() || Coordinates.parse(name) != null)
+
     fun sameAs(la: Double, lo: Double): Boolean = abs(lat - la) < 0.001 && abs(lon - lo) < 0.001
     fun sameAs(o: RecentPlace): Boolean = sameAs(o.lat, o.lon)
 
@@ -163,22 +175,40 @@ data class RecentPlace(
     }
 }
 
-/** Zwischenspeicher für die zuletzt geladenen Wetterdaten. */
+/** Zwischenspeicher für die zuletzt geladenen Wetterdaten und den Ort, zu dem sie gehören. */
 object WeatherCache {
-    fun save(ctx: Context, json: String) {
+    /** Ort und Wetter gemeinsam in einem Schritt übernehmen. */
+    fun commit(ctx: Context, json: String, place: RecentPlace, recent: List<RecentPlace>) {
+        // Nachgeholten Ortsnamen auch in die Liste der letzten Orte übernehmen
+        val list = recent.map { if (it.nameMissing && it.sameAs(place)) place else it }
         Settings.prefs(ctx).edit()
+            .putString("locName", place.name)
+            .putString("locDetail", place.detail)
+            .putString("lat", place.lat.toString())
+            .putString("lon", place.lon.toString())
+            .putString("timezone", place.timezone)
+            .putString("recent", RecentPlace.toJson(list))
             .putString("weatherJson", json)
+            .putString("weatherPlace", RecentPlace.toJson(listOf(place)))
             .putLong("fetchedAt", System.currentTimeMillis())
+            .putBoolean("failed", false)
             .apply()
+    }
+
+    /** Der Ort, zu dem das gespeicherte Wetter gehört (null bei Daten aus älteren Versionen). */
+    fun place(ctx: Context): RecentPlace? =
+        RecentPlace.fromJson(Settings.prefs(ctx).getString("weatherPlace", null)).firstOrNull()
+
+    /** Ist der letzte Abruf fehlgeschlagen? */
+    fun failed(ctx: Context): Boolean = Settings.prefs(ctx).getBoolean("failed", false)
+
+    fun setFailed(ctx: Context, on: Boolean) {
+        Settings.prefs(ctx).edit().putBoolean("failed", on).apply()
     }
 
     fun json(ctx: Context): String? = Settings.prefs(ctx).getString("weatherJson", null)
 
     fun fetchedAt(ctx: Context): Long = Settings.prefs(ctx).getLong("fetchedAt", 0L)
-
-    fun clear(ctx: Context) {
-        Settings.prefs(ctx).edit().remove("weatherJson").remove("fetchedAt").apply()
-    }
 
     fun load(ctx: Context): Weather? =
         json(ctx)?.let { runCatching { Weather.parse(it) }.getOrNull() }

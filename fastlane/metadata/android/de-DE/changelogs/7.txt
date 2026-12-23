@@ -1,0 +1,5 @@
+* Das bisherige Wetter bleibt stehen, bis das neue geladen ist; kein endloses „Lade Wetter“ mehr
+* Fehlgeschlagene Aktualisierungen werden etwa alle 15 Minuten oder durch Antippen wiederholt
+* Aktualisierungen kommen sich nicht mehr in die Quere
+* Fehlende Ortsnamen werden nachgeholt
+* Schnellere Standortbestimmung

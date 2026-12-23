@@ -68,8 +68,8 @@ object OpenMeteo {
     private fun get(url: String): String {
         val con = URL(url).openConnection() as HttpURLConnection
         try {
-            con.connectTimeout = 15_000
-            con.readTimeout = 20_000
+            con.connectTimeout = 10_000
+            con.readTimeout = 15_000
             con.setRequestProperty("User-Agent", USER_AGENT)
             con.setRequestProperty("Accept", "application/json")
             val code = con.responseCode

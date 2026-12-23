@@ -62,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -110,17 +111,16 @@ private fun SettingsScreen() {
         mutableStateOf(Settings.load(ctx))
     }
 
-    fun update(n: Settings, reschedule: Boolean = false) {
-        s = n
-        n.save(ctx)
+    /** Änderung speichern. Den Ort kann der Hintergrund-Abruf inzwischen geändert haben, er bleibt dann erhalten. */
+    fun update(n: Settings, reschedule: Boolean = false, newPlace: Boolean = false) {
+        s = if (newPlace) n else n.withPlaceOf(Settings.load(ctx))
+        s.save(ctx)
         WidgetRenderer.updateAll(ctx)
         if (reschedule) UpdateScheduler.schedule(ctx, replace = true)
     }
 
     fun selectPlace(p: RecentPlace) {
-        update(s.withPlace(p).copy(locMode = Settings.LOC_OFF))
-        WeatherCache.clear(ctx)
-        WidgetRenderer.updateAll(ctx)
+        update(s.withPlace(p).copy(locMode = Settings.LOC_OFF), newPlace = true)
         UpdateScheduler.schedule(ctx, replace = false)
         UpdateScheduler.runNow(ctx)
     }
@@ -130,18 +130,23 @@ private fun SettingsScreen() {
     var locating by remember { mutableStateOf(false) }
     var pendingMode by remember { mutableStateOf<String?>(null) }
 
-    fun locateNow() {
+    /** Standort bestimmen und Wetter laden. [manual] = per Knopf: immer frisch suchen und Fehler melden. */
+    fun locateNow(manual: Boolean = false) {
         if (locating || !LocationHelper.hasLocationPermission(ctx)) return
         locating = true
         scope.launch {
-            val before = s
-            val n = runCatching { LocationHelper.refresh(ctx, before) }.getOrDefault(before)
-            if (n != before) {
-                s = n
-                WidgetRenderer.updateAll(ctx)
-                UpdateScheduler.runNow(ctx)
+            try {
+                WeatherUpdater.run(ctx, locate = true, fresh = manual)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                WeatherCache.setFailed(ctx, true)
+                if (manual) Toast.makeText(ctx, R.string.load_failed, Toast.LENGTH_LONG).show()
+            } finally {
+                locating = false
             }
-            locating = false
+            s = s.withPlaceOf(Settings.load(ctx))
+            WidgetRenderer.updateAll(ctx)
         }
     }
 
@@ -200,6 +205,7 @@ private fun SettingsScreen() {
     LaunchedEffect(Unit) {
         while (true) {
             fetchedAt = WeatherCache.fetchedAt(ctx)
+            s = s.withPlaceOf(Settings.load(ctx)) // Ort kann im Hintergrund gewechselt haben
             hasLoc = LocationHelper.hasLocationPermission(ctx)
             hasBg = LocationHelper.hasBackgroundPermission(ctx)
             delay(2000)
@@ -226,7 +232,7 @@ private fun SettingsScreen() {
                 results = listOf(
                     OpenMeteo.Place(
                         name = place?.first
-                            ?: String.format(Locale.getDefault(), "%.3f, %.3f", coords.lat, coords.lon),
+                            ?: LocationHelper.coordinateName(coords.lat, coords.lon),
                         admin1 = place?.second ?: "",
                         country = "",
                         lat = coords.lat,
@@ -326,7 +332,7 @@ private fun SettingsScreen() {
                     }) { Text(stringResource(R.string.open_app_settings)) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(enabled = hasLoc && !locating, onClick = { locateNow() }) {
+                    OutlinedButton(enabled = hasLoc && !locating, onClick = { locateNow(manual = true) }) {
                         Text(stringResource(R.string.locate_now))
                     }
                     if (locating) {
